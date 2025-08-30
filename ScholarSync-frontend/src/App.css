@@ -1,0 +1,32 @@
+/* styles/custom.css */
+
+/* Navigation styles */
+.scholar-nav {
+  border-bottom: 1px solid #e2e8f0;
+}
+
+/* Sidebar styles */
+.scholar-sidebar {
+  box-shadow: 4px 0 6px -1px rgba(0, 0, 0, 0.1);
+}
+
+.scholar-nav-item {
+  transition: background-color 0.2s ease;
+}
+
+.scholar-toggle-btn {
+  transition: transform 0.2s ease;
+}
+
+/* Content area styles */
+.scholar-content {
+  min-height: calc(100vh - 4rem);
+}
+
+/* Custom color variables */
+:root {
+  --scholar-primary: #4f46e5;
+  --scholar-primary-dark: #4338ca;
+  --scholar-secondary: #64748b;
+  --scholar-accent: #06b6d4;
+}

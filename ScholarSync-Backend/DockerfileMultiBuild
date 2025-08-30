@@ -1,0 +1,53 @@
+FROM openjdk:21-jdk-slim as builder
+
+# Install Maven
+RUN apt-get update && apt-get install -y maven && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Copy Maven files
+COPY pom.xml .
+COPY src src
+
+# Build with optimizations
+RUN mvn clean package -DskipTests -Dmaven.compiler.optimize=true
+
+# Extract for layering
+RUN java -Djarmode=layertools -jar target/ScholarSync-*.jar extract
+
+# Runtime stage
+FROM eclipse-temurin:21-jre-jammy AS runtime
+
+# Install necessary packages
+RUN apt-get update && \
+    apt-get install -y curl dumb-init && \
+    rm -rf /var/lib/apt/lists/* && \
+    apt-get clean
+
+WORKDIR /app
+
+# Create non-root user
+RUN groupadd -r --gid 1000 spring && \
+    useradd -r --uid 1000 -g spring spring
+
+# Copy extracted layers
+COPY --from=builder --chown=spring:spring app/dependencies/ ./
+COPY --from=builder --chown=spring:spring app/spring-boot-loader/ ./
+COPY --from=builder --chown=spring:spring app/snapshot-dependencies/ ./
+COPY --from=builder --chown=spring:spring app/application/ ./
+
+USER spring
+
+EXPOSE 8080
+
+# Environment variables
+ENV JAVA_OPTS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/./urandom"
+ENV SPRING_PROFILES_ACTIVE=docker
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --retries=3 \
+  CMD curl -f http://localhost:8080/actuator/health || exit 1
+
+# Use dumb-init to handle signals properly
+ENTRYPOINT ["dumb-init", "--"]
+CMD ["sh", "-c", "java $JAVA_OPTS org.springframework.boot.loader.JarLauncher"]
